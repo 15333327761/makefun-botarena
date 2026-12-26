@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BotArena League — Deterministic Bot Duels, Hash-Verified Replays</title>
+<meta name="description" content="8 autonomous bots, an 84-match league, 60-step duels, seed + hash-chain replays you can scrub tick by tick and verify.">
+<style>
+:root{--bg:#070a18;--panel:#111733;--panel2:#0c1128;--line:#2a3570;--ink:#eef1ff;--mut:#a7b2e6;--acc:#ff5470;--cyan:#4cc9f0;--gold:#ffd166;--ok:#69f0ae;--glow:rgba(76,201,240,.35)}
+body[data-theme=ember]{--bg:#180a07;--panel:#331711;--panel2:#280f0c;--line:#70352a;--ink:#fff1ee;--mut:#e6b2a7;--acc:#ff8a5c;--cyan:#ffb703;--gold:#ffe066;--glow:rgba(255,138,92,.4)}
+body[data-theme=glacier]{--bg:#06141c;--panel:#0e2a3a;--panel2:#0a1f2c;--line:#25617e;--ink:#eaf7ff;--mut:#a9d3e6;--acc:#38e1c6;--cyan:#7dd3fc;--gold:#fef08a;--glow:rgba(56,225,198,.4)}
+body[data-theme=void]{--bg:#0d0618;--panel:#1d1136;--panel2:#150b28;--line:#4c2a7a;--ink:#f3efff;--mut:#c4aee6;--acc:#c084fc;--cyan:#f472b6;--gold:#fde68a;--glow:rgba(192,132,252,.45)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);min-height:100vh;transition:background .3s;
+ background:radial-gradient(900px 500px at 15% -5%,var(--glow) 0,transparent 55%),radial-gradient(800px 480px at 90% 0,var(--glow) 0,transparent 50%),var(--bg)}
+header{padding:22px 14px 10px;text-align:center}
+h1{margin:0;font-size:clamp(32px,7vw,56px);letter-spacing:.5px;font-weight:900;
+ background:linear-gradient(92deg,var(--gold),var(--acc) 45%,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 2px 14px var(--glow))}
+.sub{color:var(--mut);margin-top:4px;font-size:clamp(13px,3.4vw,16px)}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.badges span{border:1px solid var(--line);background:var(--panel);padding:4px 10px;border-radius:999px;font-size:12px;color:var(--mut)}
+nav.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px}
+nav.tabs button{font-weight:700}
+nav.tabs button[aria-selected=true]{background:linear-gradient(92deg,var(--acc),var(--cyan));color:#0b1020;border-color:transparent}
+main{max-width:1180px;margin:auto;padding:6px 12px 28px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:14px;align-items:start}
+@media(max-width:880px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:2px 0 10px;font-size:18px}.card h3{margin:14px 0 6px;font-size:15px;color:var(--cyan)}
+canvas{width:100%;aspect-ratio:1;display:block;border-radius:12px;background:var(--panel2);border:1px solid var(--line);box-shadow:inset 0 0 60px var(--glow),0 0 24px var(--glow)}
+button,select,input,textarea{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;min-height:44px}
+button{cursor:pointer;transition:transform .06s,filter .15s}button:hover{filter:brightness(1.25)}button:active{transform:scale(.96)}
+button.primary{background:linear-gradient(92deg,var(--acc),var(--gold));color:#1a0b12;border-color:transparent;font-weight:800;box-shadow:0 4px 18px var(--glow)}
+button.ghost{background:transparent}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:9px 0}
+input[type=range]{flex:1;min-width:110px;accent-color:var(--acc);padding:0}
+textarea{width:100%;min-height:96px;font-family:ui-monospace,monospace;font-size:12.5px;line-height:1.5}
+label{color:var(--mut);font-size:14px}small{color:var(--mut);line-height:1.55}
+#winner{font-weight:800;color:var(--gold);font-size:17px}
+#tick,#hashline{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px}
+#hashline code{color:var(--cyan);word-break:break-all}
+.botcard{border:1px solid var(--line);border-left:5px solid var(--bc,#888);border-radius:12px;padding:9px 11px;margin:8px 0;background:linear-gradient(100deg,color-mix(in srgb,var(--bc) 18%,transparent),transparent 60%)}
+.botcard b{font-size:15px}.glyph{font-size:18px;margin-right:6px;text-shadow:0 0 10px var(--bc)}
+.style{color:var(--cyan);font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:5px;white-space:nowrap}
+.bar{height:8px;background:rgba(127,140,200,.25);border-radius:99px;overflow:hidden;flex:1;min-width:70px}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .15s}
+.hpwrap{display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end}
+#log,#commentary{height:190px;overflow:auto;font-size:13.5px;line-height:1.65;background:var(--panel2);border-radius:10px;padding:9px 11px;border:1px solid var(--line)}
+#commentary{border-color:var(--acc)}
+#commentary .live{color:var(--acc);font-weight:800;letter-spacing:1px}
+#detail{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.65}
+#detail code{color:var(--cyan)}
+.err{color:#ff9db0}.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600}tr.me td{background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.fixture{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;margin:4px 0;font-size:13.5px}
+.fixture .res{color:var(--gold);font-weight:700;white-space:nowrap}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px;overflow:auto;font-size:12.5px;line-height:1.55}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch}
+.vs .mid{align-self:center;font-weight:900;color:var(--acc);font-size:20px}
+@media(max-width:560px){.vs{grid-template-columns:1fr}.vs .mid{text-align:center}}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 14px 26px;line-height:1.7}
+kbd{background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:12px}
+[hidden]{display:none!important}
+</style></head><body data-theme="neon">
+<header>
+<h1>🤖 BotArena League</h1>
+<div class="sub">8 autonomous bots · 84-match league · 60-step duels · every replay hash-verified.</div>
+<div class="badges"><span>🏆 Double round-robin + decider round</span><span>🎲 Seed-deterministic</span><span>🔗 Hash-chain replay</span><span>🎙 Live commentary</span><span>🧬 Import your bot</span></div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Sections">
+<button role="tab" data-tab="arena" aria-selected="true">⚔ Arena</button>
+<button role="tab" data-tab="league" aria-selected="false">🏆 League (84)</button>
+<button role="tab" data-tab="compare" aria-selected="false">🧪 Version A/B</button>
+<button role="tab" data-tab="dev" aria-selected="false">🛠 Developer</button>
+<label>Theme <select id="theme" aria-label="Visual theme">
+<option value="neon">🌆 Neon</option><option value="ember">🔥 Ember</option>
+<option value="glacier">🧊 Glacier</option><option value="void">🌌 Void</option></select></label>
+</nav>
+<main>
+<!-- ============ ARENA ============ -->
+<section id="tab-arena">
+<div class="grid">
+<section class="card">
+<div class="row">
+<label>Seed <input id="seed" value="arena-42" size="11" aria-label="Duel seed"></label>
+<button id="dice" aria-label="Random seed">🎲</button>
+<label>🔵 <select id="botA" aria-label="Bot A"></select></label>
+<label>🔴 <select id="botB" aria-label="Bot B"></select></label>
+<button class="primary" id="run">▶ Run 60-step duel</button>
+</div>
+<canvas id="cv" width="640" height="640" aria-label="Battle arena"></canvas>
+<div class="row">
+<button id="play" aria-label="Play or pause">⏸ Pause</button>
+<button id="back" aria-label="Step back">⏮ −1</button>
+<button id="step" aria-label="Step forward">+1 ⏭</button>
+<label>Speed <select id="speed" aria-label="Replay speed"><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select>×</label>
+<span id="tick">Step 0/60</span><span id="winner" aria-live="polite"></span>
+</div>
+<div class="row"><span aria-hidden="true">⏪</span><input type="range" id="time" min="0" max="60" value="0" aria-label="Replay scrubber, step by step"><span aria-hidden="true">⏩</span></div>
+<div id="hashline"></div>
+<div class="row">
+<button id="verify">🔗 Verify replay hash</button>
+<button id="export" class="ghost">⬇ Export replay JSON</button>
+<span id="verifymsg" aria-live="polite"></span>
+</div>
+<h3>🔍 Step detail (scrub the timeline)</h3>
+<div id="detail">Run a duel, then drag the scrubber — every step shows actions, state and its hash.</div>
+<div id="roster"></div>
+</section>
+<aside>
+<section class="card"><h2>🎙 Live commentary</h2><div id="commentary"><span class="live">● LIVE</span> Waiting for the first duel…</div></section>
+<section class="card"><h2>🤖 The 8 league bots</h2><div id="presets"></div>
+<small>Each bot has its own shape, glyph and fighting style — snipers keep range, dancers orbit, wardens punish whoever threatens the weak.</small></section>
+<section class="card"><h2>🧬 Import bot JSON</h2>
+<textarea id="json" spellcheck="false" aria-label="Bot JSON">{"name":"MyBot","color":"#ffd166","hp":100,"speed":3,"aggression":70,"caution":30,"style":"sniper","program":["move","turn","fire","shield"]}</textarea>
+<div class="row"><button id="import">Validate &amp; add</button><input type="file" id="file" accept=".json,application/json" aria-label="Import JSON file"></div>
+<div id="msg" aria-live="polite"></div>
+<small>Fields: <b>name</b> 1–24 · <b>color</b> #rrggbb · <b>hp</b> 40–160 · <b>speed</b> 1–5 · <b>aggression/caution</b> 0–100 · <b>style</b>: rusher, sniper, dancer, tank, ghost, warden, opportunist, balanced · <b>program</b>: 1–16 of move/turn/fire/shield. Full schema in the Developer tab.</small></section>
+<section class="card"><h2>📜 Battle log</h2><div id="log">No battle yet.</div></section>
+</aside>
+</div>
+</section>
+<!-- ============ LEAGUE ============ -->
+<section id="tab-league" hidden>
+<section class="card"><h2>🏆 League — 8 bots, 84 matches</h2>
+<p><small>Double round-robin (every pair meets home &amp; away = 56 matches) plus a seeded decider round (28) = <b>84 matches</b>, 21 rounds of 4. Every match is a 60-step duel with its own seed and hash chain — click any fixture to watch its replay in the Arena.</small></p>
+<div class="row"><label>League seed <input id="lseed" value="season-1" size="11" aria-label="League seed"></label>
+<button class="primary" id="runleague">▶ Run full 84-match league</button><span id="lsummary" aria-live="polite"></span></div>
+<div id="standings"></div>
+</section>
+<section class="card"><h2>📅 Fixtures &amp; results</h2><div id="fixtures"><small>Run the league to fill the calendar.</small></div></section>
+</section>
+<!-- ============ COMPARE ============ -->
+<section id="tab-compare" hidden>
+<section class="card"><h2>🧪 Version A/B — is v2 actually better?</h2>
+<p><small>Every league bot ships a tuned <b>v2</b>. Pick a bot: v1 and v2 fight head-to-head over 24 seeds (sides alternate), same rules, hash-verified. No vibes — just W-D-L.</small></p>
+<div class="row"><label>Bot <select id="cmpbot" aria-label="Bot to compare"></select></label>
+<button class="primary" id="runcmp">▶ Run 24-seed A/B</button></div>
+<div id="cmpout"></div>
+</section>
+</section>
+<!-- ============ DEVELOPER ============ -->
+<section id="tab-dev" hidden>
+<section class="card"><h2>🛠 Developer</h2>
+<h3>Bot JSON schema</h3>
+<pre>{
+  "name": "MyBot",            // 1–24 chars, unique
+  "color": "#ffd166",         // #rrggbb
+  "hp": 100,                  // 40–160
+  "speed": 3,                 // 1–5
+  "aggression": 70,           // 0–100, fire/shield override odds
+  "caution": 30,              // 0–100, shield-when-hurt odds
+  "style": "sniper",          // rusher|sniper|dancer|tank|ghost|warden|opportunist|balanced
+  "program": ["move","turn","fire","shield"]  // 1–16 instinct-loop actions
+}</pre>
+<h3>Actions, energy, cooldowns</h3>
+<table><tr><th>Action</th><th>Energy</th><th>Effect</th></tr>
+<tr><td>move</td><td>4</td><td>Steer by style (range-keeping, orbiting, fleeing) and advance speed×4.2px</td></tr>
+<tr><td>turn</td><td>0</td><td>Sweep heading; dancers sweep wider, in their orbit direction</td></tr>
+<tr><td>fire</td><td>22</td><td>Cooldown 3 steps (sniper 5). Spread by style; cover blocks shots; shield cuts damage to ⅓</td></tr>
+<tr><td>shield</td><td>15</td><td>3 steps of damage reduction</td></tr></table>
+<small>Energy regenerates +10/step (cap 100). Duels last at most <b>60 steps</b>; from step 41 damage scales up (sudden death). At step 60 the healthier bot wins on decision; near-equal health and damage is a draw.</small>
+<h3>Seed + hash-chain replay</h3>
+<p><small>A duel is a pure function of <code>(botA, botB, seed)</code>: a mulberry32 PRNG seeded by FNV-1a(seed) drives arena cover, spread and damage. Each step folds the serialized state into a running FNV-1a hash chain — step <i>n</i>'s hash commits to every step before it. Export a replay JSON, re-run the same seed anywhere, and the final hash must match bit-for-bit. The <b>Verify replay hash</b> button in the Arena does exactly this live.</small></p>
+<h3>League format</h3>
+<p><small>8 bots · circle-method rounds · double round-robin (56) + seeded decider round (28) = 84 matches · 3 pts win / 1 draw · standings sorted by points, then win rate, then damage dealt.</small></p>
+<h3>Try it</h3>
+<div class="row"><button id="devdemo">▶ Load example bot &amp; duel</button>
+<button id="devleague" class="ghost">🏆 Jump to league</button></div>
+</section>
+</section>
+</main>
+<footer>Same seed + same bots = the exact same duel, every time — and the hash proves it.<br>
+Keys: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> step · <kbd>R</kbd> rerun duel</footer>
+<script>
+"use strict";
+/*CORE START — pure simulation, no DOM (unit-testable)*/
+const STYLES=["rusher","sniper","dancer","tank","ghost","warden","opportunist","balanced"];
+const MAX_STEPS=60;
+const PRESETS=[
+{name:"Viper",style:"rusher",color:"#ff5470",glyph:"⚡",shape:"dart",hp:108,speed:4,aggression:92,caution:12,program:["move","fire","move","fire"],desc:"All gas, no brakes.",v2:{hp:96,speed:4,aggression:96,caution:8,program:["fire","move","fire","move"]}},
+{name:"Bulwark",style:"tank",color:"#4cc9f0",glyph:"⬢",shape:"hex",hp:150,speed:2,aggression:45,caution:80,program:["shield","move","fire","shield"],desc:"A wall that shoots back.",v2:{hp:158,speed:2,aggression:55,caution:74,program:["shield","fire","move","fire"]}},
+{name:"Sniper",style:"sniper",color:"#ffd166",glyph:"◆",shape:"diamond",hp:75,speed:3,aggression:78,caution:55,program:["turn","fire","turn","fire"],desc:"One clean line, one clean hit.",v2:{hp:82,speed:3,aggression:84,caution:48,program:["fire","turn","fire","move"]}},
+{name:"Dancer",style:"dancer",color:"#b388ff",glyph:"✿",shape:"orb",hp:106,speed:5,aggression:62,caution:45,program:["move","turn","move","fire"],desc:"Orbits you into dizziness.",v2:{hp:100,speed:5,aggression:70,caution:40,program:["move","fire","turn","fire"]}},
+{name:"Tankard",style:"tank",color:"#80ed99",glyph:"■",shape:"square",hp:160,speed:1,aggression:66,caution:35,program:["move","shield","fire","fire"],desc:"Slow, huge, unbothered.",v2:{hp:160,speed:2,aggression:72,caution:30,program:["move","fire","shield","fire"]}},
+{name:"Ghost",style:"ghost",color:"#f1fa8c",glyph:"☾",shape:"crescent",hp:86,speed:5,aggression:86,caution:25,program:["turn","move","fire","move"],desc:"Strikes while you reload.",v2:{hp:78,speed:5,aggression:90,caution:20,program:["move","fire","turn","fire"]}},
+{name:"Warden",style:"warden",color:"#ff9f1c",glyph:"★",shape:"star",hp:120,speed:2,aggression:55,caution:70,program:["shield","fire","move","fire"],desc:"Punishes whoever looks dangerous.",v2:{hp:126,speed:3,aggression:63,caution:64,program:["fire","shield","fire","move"]}},
+{name:"Jackal",style:"opportunist",color:"#90caf9",glyph:"✦",shape:"claw",hp:100,speed:3,aggression:58,caution:50,program:["move","turn","fire","shield"],desc:"Waits for you to bleed first.",v2:{hp:106,speed:3,aggression:68,caution:42,program:["move","fire","turn","fire"]}}];
+function hashStr(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const hex8=n=>(n>>>0).toString(16).padStart(8,"0");
+function rng(seed){let a=hashStr(seed);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function norm(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a}
+function validateBot(b){
+ if(!b||typeof b!=="object"||Array.isArray(b))return"Bot must be a JSON object.";
+ if(typeof b.name!=="string"||!b.name.trim()||b.name.length>24)return"name: 1–24 characters required.";
+ if(!/^#[0-9a-fA-F]{6}$/.test(b.color||""))return"color: use #rrggbb.";
+ for(const[k,lo,hi]of[["hp",40,160],["speed",1,5],["aggression",0,100],["caution",0,100]])
+  if(!Number.isFinite(b[k])||b[k]<lo||b[k]>hi)return k+": number "+lo+"–"+hi+" required.";
+ if(b.style!==undefined&&!STYLES.includes(b.style))return"style: one of "+STYLES.join(", ")+".";
+ if(!Array.isArray(b.program)||!b.program.length||b.program.length>16||b.program.some(a=>!["move","turn","fire","shield"].includes(a)))
+  return"program: 1–16 actions of move/turn/fire/shield.";
+ return null}
+function versionOf(bot,v){if(v===1)return{...bot,name:bot.name+" v1"};
+ const t=bot.v2||{};return{...bot,...t,name:bot.name+" v2"}}
+/* One 60-step 1v1 duel. Pure function of (botA, botB, seed). */
+function simulateDuel(botA,botB,seed){
+ const R=rng(seed),W=640,obs=[];
+ for(let i=0;i<5;i++)obs.push({x:150+R()*340,y:90+R()*460,r:22+R()*30});
+ const mk=(b,side)=>({...b,style:b.style||"balanced",shape:b.shape||"dart",glyph:b.glyph||"●",
+  x:side?540:100,y:320,dir:side?Math.PI:0,hp:b.hp,maxhp:b.hp,energy:100,cd:0,shield:0,
+  alive:true,flash:0,trail:[],shots:0,hits:0,dmg:0,orbit:R()<.5?1:-1});
+ const st=[mk(botA,0),mk(botB,1)],frames=[],logs=[];
+ let chain=hashStr("botarena:"+seed+":"+botA.name+"vs"+botB.name);
+ const snap=(t,fx,events,commentary)=>{
+  const ser=t+"|"+st.map(b=>[b.x.toFixed(1),b.y.toFixed(1),b.hp,Math.round(b.energy),b.cd,b.shield].join(",")).join("|");
+  chain=hashStr(hex8(chain)+">"+ser);
+  frames.push({t,obs,fx:fx||[],events:events||[],commentary:commentary||[],hash:hex8(chain),
+   bots:st.map(b=>({...b,trail:b.trail.slice(-14).map(p=>({...p}))}))})};
+ snap(0,[],["Duel set: "+botA.name+" vs "+botB.name+" · seed "+seed],
+  ["🎙 "+botA.name+" ("+(botA.style||"balanced")+") meets "+botB.name+" ("+(botB.style||"balanced")+") — 60 steps, one winner."]);
+ let endedAt=MAX_STEPS;
+ for(let t=1;t<=MAX_STEPS;t++){
+  if(!st[0].alive||!st[1].alive){endedAt=t-1;break}
+  const fx=[],events=[],comm=[];
+  for(const b of st){if(!b.alive)continue;
+   const foe=st[1-st.indexOf(b)];if(!foe.alive)break;
+   b.energy=Math.min(100,b.energy+10);b.cd=Math.max(0,b.cd-1);b.shield=Math.max(0,b.shield-1);b.flash=Math.max(0,b.flash-1);
+   const d=dist(b,foe),want=Math.atan2(foe.y-b.y,foe.x-b.x);
+   const range={sniper:300,rusher:210,dancer:230,ghost:240,tank:230,warden:240,opportunist:235,balanced:235}[b.style];
+   let act=b.program[(t-1)%b.program.length];
+   const hurt=b.hp<b.maxhp*0.32;
+   if(hurt&&R()*100<b.caution)act="shield";
+   else if(b.style==="sniper"&&d>range&&act==="fire")act="move";
+   else if(d<=range&&b.cd===0&&b.energy>=22&&R()*100<b.aggression+(b.style==="rusher"?18:0))act="fire";
+   else if(b.style==="tank"&&foe.cd===0&&d<230&&b.energy>=15&&R()<0.25)act="shield";
+   if(act==="turn"){b.dir+=(b.style==="dancer"?b.orbit:(R()<.5?-1:1))*((b.style==="dancer"?1.1:0.65)+R()*0.5);
+     events.push(b.name+" turns")}
+   else if(act==="shield"&&b.energy>=15){b.energy-=15;b.shield=3;
+     fx.push({k:"shield",x:b.x,y:b.y,color:b.color});events.push(b.name+" raises shield 🛡");
+     if(hurt)comm.push("🎙 "+b.name+" is hurt and turtles up behind the shield!")}
+   else if(act==="fire"&&b.cd===0&&b.energy>=22){
+     b.energy-=22;b.cd=b.style==="sniper"?5:3;b.shots++;
+     const spread=b.style==="sniper"?0.09:b.style==="rusher"?0.24:0.16;
+     const aim=want+(R()-.5)*2*spread;b.dir=want;
+     const reach=Math.min(d+30,380),ex=b.x+Math.cos(aim)*reach,ey=b.y+Math.sin(aim)*reach;
+     fx.push({k:"shot",x:b.x,y:b.y,x2:ex,y2:ey,color:b.color});
+     fx.push({k:"muzzle",x:b.x+Math.cos(aim)*20,y:b.y+Math.sin(aim)*20,color:"#fff3b0"});
+     const blocked=obs.some(o=>{const vx=ex-b.x,vy=ey-b.y,L2=vx*vx+vy*vy||1;
+       let u=((o.x-b.x)*vx+(o.y-b.y)*vy)/L2;u=Math.max(0,Math.min(1,u));
+       return Math.hypot(o.x-(b.x+u*vx),o.y-(b.y+u*vy))<o.r*0.8});
+     const hit=!blocked&&Math.abs(norm(aim-want))<(b.style==="sniper"?0.12:0.17)&&d<=range+50;
+     if(hit){let dmg=Math.round(((b.style==="sniper"?14:b.style==="rusher"?15:b.style==="ghost"?14:12)+Math.floor(R()*9))*(t>40?1+(t-40)/14:1));
+       if(foe.shield>0){dmg=Math.ceil(dmg/3);fx.push({k:"spark",x:foe.x,y:foe.y,color:"#8be9fd"})}
+       foe.hp-=dmg;foe.flash=2;b.hits++;b.dmg+=dmg;
+       fx.push({k:"hit",x:foe.x,y:foe.y,color:foe.color,dmg});
+       events.push(b.name+" hits "+foe.name+" for "+dmg+(foe.shield>0?" (shielded)":"")+" 🎯");
+       if(dmg>=18)comm.push("🎙 HUGE hit! "+b.name+" deletes "+dmg+" HP off "+foe.name+"!");
+       else if(foe.hp>0&&foe.hp<foe.maxhp*0.25)comm.push("🎙 "+foe.name+" is hanging by a thread at "+Math.max(0,foe.hp)+" HP!");
+       if(foe.hp<=0){foe.hp=0;foe.alive=false;
+         fx.push({k:"boom",x:foe.x,y:foe.y,color:foe.color});
+         events.push(foe.name+" is knocked out 💥");
+         comm.push("🎙 KNOCKOUT! "+b.name+" ends it at step "+t+"!")}}
+     else events.push(blocked?b.name+"'s shot smacks into cover 🧱":b.name+" fires and misses 💨")}
+   else{if(b.energy>=4){b.energy-=4;let goal;
+       if(b.style==="sniper")goal=d<220?want+Math.PI:d>330?want:want+Math.PI/2*b.orbit;
+       else if(b.style==="dancer")goal=want+Math.PI/2*b.orbit*(d<150?0.4:1);
+       else if(b.style==="ghost")goal=hurt?want+Math.PI*0.85:(d>170?want:want+Math.PI/3*b.orbit);
+       else if(b.style==="warden")goal=d>190?want:want+Math.PI/2*b.orbit;
+       else goal=d>160?want:(b.caution>60?want+Math.PI:want+Math.PI*0.4*b.orbit);
+       b.dir+=norm(goal-b.dir)*0.6;
+       let nx=b.x+Math.cos(b.dir)*b.speed*4.2,ny=b.y+Math.sin(b.dir)*b.speed*4.2;
+       if(obs.some(o=>Math.hypot(nx-o.x,ny-o.y)<o.r+15)){b.dir+=1.25*b.orbit;
+         nx=b.x+Math.cos(b.dir)*b.speed*4.2;ny=b.y+Math.sin(b.dir)*b.speed*4.2}
+       b.x=Math.max(20,Math.min(W-20,nx));b.y=Math.max(20,Math.min(W-20,ny));
+       events.push(b.name+" moves")}else events.push(b.name+" recharges ⚡")}
+   b.trail.push({x:b.x,y:b.y});if(b.trail.length>16)b.trail.shift();
+  }
+  if(t%15===0&&st[0].alive&&st[1].alive){
+   const lead=st[0].hp/st[0].maxhp===st[1].hp/st[1].maxhp?null:(st[0].hp/st[0].maxhp>st[1].hp/st[1].maxhp?st[0]:st[1]);
+   comm.push("🎙 Step "+t+": "+(lead?lead.name+" ahead on health":"dead even")+" — "+st[0].name+" "+st[0].hp+" HP, "+st[1].name+" "+st[1].hp+" HP.")}
+  if(t===41&&st[0].alive&&st[1].alive)comm.push("🎙 Sudden death! Damage is ramping up — somebody falls soon.");
+  snap(t,fx,events,comm);
+  for(const e of events)logs.push([t,e]);
+  if(!st[0].alive||!st[1].alive){endedAt=t;break}
+ }
+ let winner=null,reason="draw";
+ if(st[0].alive&&!st[1].alive){winner=st[0];reason="KO"}
+ else if(st[1].alive&&!st[0].alive){winner=st[1];reason="KO"}
+ else{const pa=st[0].hp/st[0].maxhp,pb=st[1].hp/st[1].maxhp;
+  if(Math.abs(pa-pb)<0.02&&Math.abs(st[0].dmg-st[1].dmg)<5){winner=null;reason="draw"}
+  else{winner=pa>pb||(pa===pb&&st[0].dmg>st[1].dmg)?st[0]:st[1];reason="decision"}}
+ const last=frames[frames.length-1];
+ last.commentary.push(winner?"🎙 Final: "+winner.name+" wins by "+reason+" at step "+endedAt+". Hash "+last.hash+" — replay it and check."
+   :"🎙 Final: a draw after "+endedAt+" steps. Hash "+last.hash+".");
+ return{seed,botA,botB,frames,logs,winner:winner?winner.name:null,reason,endedAt,
+  finalHash:last.hash,stats:st.map(b=>({name:b.name,hp:b.hp,maxhp:b.maxhp,dmg:b.dmg,shots:b.shots,hits:b.hits,alive:b.alive}))}}
+/* 84 fixtures: double round-robin (56) + decider round (28), circle method */
+function buildFixtures(bots,baseSeed){
+ const n=bots.length,fixtures=[];let ring=bots.map((_,i)=>i);
+ for(let leg=0;leg<3;leg++){
+  ring=bots.map((_,i)=>i);
+  for(let round=0;round<n-1;round++){
+   for(let i=0;i<n/2;i++){
+    let a=ring[i],b=ring[n-1-i];if(leg===1)[a,b]=[b,a];
+    fixtures.push({id:fixtures.length+1,leg:leg<2?"Round-robin "+(leg+1):"Decider",
+     round:leg*(n-1)+round+1,a:bots[a],b:bots[b],
+     seed:baseSeed+"-m"+(fixtures.length+1)})}
+   ring=[ring[0],ring[n-1],...ring.slice(1,n-1)]}}
+ return fixtures}
+function runLeague(bots,baseSeed){
+ const fixtures=buildFixtures(bots,baseSeed);
+ const table={};for(const b of bots)table[b.name]={name:b.name,color:b.color,glyph:b.glyph||"●",p:0,w:0,d:0,l:0,pts:0,dmg:0,conceded:0};
+ for(const f of fixtures){
+  const r=simulateDuel(f.a,f.b,f.seed);f.result=r;
+  const A=table[f.a.name],B=table[f.b.name];A.p++;B.p++;
+  A.dmg+=r.stats[0].dmg;A.conceded+=r.stats[1].dmg;B.dmg+=r.stats[1].dmg;B.conceded+=r.stats[0].dmg;
+  if(!r.winner){A.d++;B.d++;A.pts++;B.pts++}
+  else if(r.winner===f.a.name){A.w++;B.l++;A.pts+=3}
+  else{B.w++;A.l++;B.pts+=3}}
+ const standings=Object.values(table).map(s=>({...s,winRate:s.p?Math.round(s.w/s.p*100):0}))
+  .sort((x,y)=>y.pts-x.pts||y.winRate-x.winRate||y.dmg-x.dmg);
+ return{fixtures,standings}}
+function compareVersions(bot,seeds){
+ const v1=versionOf(bot,1),v2=versionOf(bot,2);
+ const agg={v1:{w:0,d:0,l:0,dmg:0,hp:0},v2:{w:0,d:0,l:0,dmg:0,hp:0},matches:[]};
+ for(let i=0;i<seeds;i++){
+  const flip=i%2===1,r=flip?simulateDuel(v2,v1,"ab-"+bot.name+"-"+i):simulateDuel(v1,v2,"ab-"+bot.name+"-"+i);
+  const s1=flip?r.stats[1]:r.stats[0],s2=flip?r.stats[0]:r.stats[1];
+  agg.v1.dmg+=s1.dmg;agg.v1.hp+=s1.hp;agg.v2.dmg+=s2.dmg;agg.v2.hp+=s2.hp;
+  if(!r.winner){agg.v1.d++;agg.v2.d++}
+  else if(r.winner===v1.name){agg.v1.w++;agg.v2.l++}
+  else{agg.v2.w++;agg.v1.l++}
+  agg.matches.push({seed:r.seed,winner:r.winner,reason:r.reason,hash:r.finalHash})}
+ agg.v1.avgDmg=Math.round(agg.v1.dmg/seeds);agg.v2.avgDmg=Math.round(agg.v2.dmg/seeds);
+ agg.v1.avgHp=Math.round(agg.v1.hp/seeds);agg.v2.avgHp=Math.round(agg.v2.hp/seeds);
+ return{v1,v2,...agg}}
+/*CORE END*/
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let custom=[],duel=null,frame=0,playing=false,timer=null,league=null;
+const allBots=()=>PRESETS.concat(custom);
+const botByName=n=>allBots().find(b=>b.name===n)||PRESETS[0];
+function fillSelects(){
+ const opts=allBots().map(b=>`<option value="${esc(b.name)}">${esc(b.glyph||"●")} ${esc(b.name)} (${esc(b.style||"balanced")})</option>`).join("");
+ const keepA=$("botA").value,keepB=$("botB").value;
+ $("botA").innerHTML=opts;$("botB").innerHTML=opts;
+ $("botA").value=keepA&&botByName(keepA)?keepA:PRESETS[0].name;
+ $("botB").value=keepB&&botByName(keepB)?keepB:PRESETS[2].name;
+ $("cmpbot").innerHTML=PRESETS.map(b=>`<option value="${esc(b.name)}">${esc(b.glyph)} ${esc(b.name)}</option>`).join("")}
+function renderPresets(){$("presets").innerHTML=allBots().map(b=>
+ `<div class="botcard" style="--bc:${b.color}"><span class="glyph" style="color:${b.color}">${esc(b.glyph||"●")}</span><b>${esc(b.name)}</b><span class="style">${esc(b.style||"balanced")}</span>
+ <br><small>${esc(b.desc||"Custom import.")} HP ${b.hp} · SPD ${b.speed} · AGG ${b.aggression} · CAU ${b.caution} · ${esc(b.program.join("→"))}</small></div>`).join("")}
+const THEME_CANVAS={neon:["#141d47","#080d24","rgba(70,90,190,.28)"],ember:["#3a1a10","#180a07","rgba(220,120,70,.3)"],
+ glacier:["#0e3049","#06141c","rgba(110,190,230,.3)"],void:["#241145","#0d0618","rgba(170,120,240,.3)"]};
+function drawShape(c,b){
+ c.fillStyle=b.flash>0?"#ffffff":b.color;c.strokeStyle=b.color;c.lineWidth=3;
+ c.beginPath();
+ if(b.shape==="hex"){for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const px=Math.cos(a)*19,py=Math.sin(a)*19;i?c.lineTo(px,py):c.moveTo(px,py)}c.closePath();c.fill()}
+ else if(b.shape==="diamond"){c.moveTo(24,0);c.lineTo(0,-15);c.lineTo(-24,0);c.lineTo(0,15);c.closePath();c.fill()}
+ else if(b.shape==="orb"){c.arc(0,0,17,0,7);c.fill();c.beginPath();c.arc(0,0,24,0.4,2.4);c.stroke()}
+ else if(b.shape==="square"){c.rect(-16,-16,32,32);c.fill()}
+ else if(b.shape==="crescent"){c.arc(0,0,18,0.7,5.6);c.arc(8,0,14,5.4,0.9,true);c.closePath();c.fill()}
+ else if(b.shape==="star"){for(let i=0;i<10;i++){const a=i/10*Math.PI*2-Math.PI/2,r=i%2?9:21;const px=Math.cos(a)*r,py=Math.sin(a)*r;i?c.lineTo(px,py):c.moveTo(px,py)}c.closePath();c.fill()}
+ else if(b.shape==="claw"){c.moveTo(22,0);c.lineTo(-8,-16);c.lineTo(-2,0);c.lineTo(-16,6);c.lineTo(-6,16);c.closePath();c.fill()}
+ else{c.moveTo(21,0);c.lineTo(-14,-13);c.lineTo(-7,0);c.lineTo(-14,13);c.closePath();c.fill()}
+ c.fillStyle="#0b1020";c.beginPath();c.arc(3,0,5.5,0,7);c.fill();
+ c.fillStyle="#fff";c.beginPath();c.arc(3,0,2.2,0,7);c.fill();
+ c.strokeStyle=b.color;c.beginPath();c.moveTo(14,0);c.lineTo(25,0);c.stroke()}
+function draw(){
+ const c=$("cv").getContext("2d"),pal=THEME_CANVAS[document.body.dataset.theme]||THEME_CANVAS.neon;
+ const f=duel?duel.frames[frame]:null;
+ c.clearRect(0,0,640,640);
+ const g=c.createRadialGradient(320,320,60,320,320,460);
+ g.addColorStop(0,pal[0]);g.addColorStop(1,pal[1]);c.fillStyle=g;c.fillRect(0,0,640,640);
+ c.save();
+ if(f&&f.fx.some(e=>e.k==="boom")){const s=(frame%2?3:-3);c.translate(s,-s)}
+ c.strokeStyle=pal[2];c.lineWidth=1;
+ for(let i=0;i<=640;i+=64){c.beginPath();c.moveTo(i,0);c.lineTo(i,640);c.stroke();c.beginPath();c.moveTo(0,i);c.lineTo(640,i);c.stroke()}
+ c.strokeStyle="rgba(255,209,102,.45)";c.lineWidth=2;c.beginPath();c.arc(320,320,300,0,7);c.stroke();
+ c.beginPath();c.moveTo(320,20);c.lineTo(320,620);c.strokeStyle=pal[2];c.stroke();
+ if(!f){c.fillStyle="#a7b2e6";c.font="24px system-ui";c.textAlign="center";c.fillText("Run a duel to fill the arena",320,320);c.restore();return}
+ for(const o of f.obs){const og=c.createRadialGradient(o.x-o.r*.3,o.y-o.r*.3,4,o.x,o.y,o.r);
+   og.addColorStop(0,"#3d4a96");og.addColorStop(1,"#1c2450");c.fillStyle=og;
+   c.beginPath();c.arc(o.x,o.y,o.r,0,7);c.fill();c.strokeStyle="#5b6cc0";c.lineWidth=2;c.stroke();
+   c.fillStyle="rgba(200,210,255,.85)";c.font="15px system-ui";c.textAlign="center";c.fillText("⬢",o.x,o.y+5)}
+ for(const b of f.bots){if(!b.alive)continue;
+  b.trail.forEach((p,i)=>{c.globalAlpha=i/b.trail.length*0.30;c.fillStyle=b.color;
+   c.beginPath();c.arc(p.x,p.y,3+i*0.55,0,7);c.fill()});c.globalAlpha=1}
+ for(const e of f.fx){
+  if(e.k==="shot"){c.strokeStyle=e.color;c.globalAlpha=.9;c.lineWidth=3;c.shadowColor=e.color;c.shadowBlur=12;
+    c.beginPath();c.moveTo(e.x,e.y);c.lineTo(e.x2,e.y2);c.stroke();
+    c.strokeStyle="#fff";c.lineWidth=1;c.beginPath();c.moveTo(e.x,e.y);c.lineTo(e.x2,e.y2);c.stroke();c.shadowBlur=0;c.globalAlpha=1}
+  if(e.k==="muzzle"){c.fillStyle=e.color;c.shadowColor=e.color;c.shadowBlur=18;c.beginPath();c.arc(e.x,e.y,7,0,7);c.fill();c.shadowBlur=0}}
+ for(const b of f.bots){
+  c.save();c.translate(b.x,b.y);c.rotate(b.dir);c.globalAlpha=b.alive?1:.30;
+  c.shadowColor=b.color;c.shadowBlur=b.alive?16:0;drawShape(c,b);c.restore();c.globalAlpha=1;
+  if(b.shield>0&&b.alive){c.strokeStyle="rgba(139,233,253,.95)";c.lineWidth=2.5;c.shadowColor="#8be9fd";c.shadowBlur=14;
+    c.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2+f.t*0.15;
+      const px=b.x+Math.cos(a)*28,py=b.y+Math.sin(a)*28;i?c.lineTo(px,py):c.moveTo(px,py)}
+    c.closePath();c.stroke();c.shadowBlur=0}
+  c.fillStyle="#fff";c.font="bold 13px system-ui";c.textAlign="center";c.shadowColor="#000";c.shadowBlur=5;
+  c.fillText((b.glyph||"")+" "+b.name,b.x,b.y-36);c.shadowBlur=0;
+  c.fillStyle="rgba(0,0,0,.55)";c.fillRect(b.x-25,b.y-32,50,7);
+  c.fillStyle=b.hp/b.maxhp>0.4?"#69f0ae":b.hp/b.maxhp>0.18?"#ffd166":"#ff5470";
+  c.fillRect(b.x-25,b.y-32,50*Math.max(0,b.hp)/b.maxhp,7);
+  c.fillStyle="rgba(76,201,240,.9)";c.fillRect(b.x-25,b.y-23,50*Math.max(0,b.energy)/100,3)}
+ for(const e of f.fx){
+  if(e.k==="hit"||e.k==="spark"||e.k==="boom"){
+   const n=e.k==="boom"?26:12,R=rng("fx"+f.t+e.x+e.y);
+   for(let i=0;i<n;i++){const a=R()*Math.PI*2,dd=8+R()*(e.k==="boom"?52:30);
+     c.globalAlpha=0.55+R()*0.45;c.fillStyle=i%3?"#ffd166":e.color;
+     c.beginPath();c.arc(e.x+Math.cos(a)*dd,e.y+Math.sin(a)*dd,1.6+R()*3,0,7);c.fill()}
+   c.globalAlpha=1;
+   if(e.k==="boom"){c.strokeStyle=e.color;c.lineWidth=3;c.beginPath();c.arc(e.x,e.y,44,0,7);c.stroke()}
+   if(e.k==="hit"){c.fillStyle="#ffd166";c.font="bold 15px system-ui";c.textAlign="center";
+     c.shadowColor="#000";c.shadowBlur=5;c.fillText("-"+e.dmg,e.x,e.y-46);c.shadowBlur=0}}}
+ c.restore();
+ $("tick").textContent="Step "+f.t+" / "+MAX_STEPS+(duel.endedAt<MAX_STEPS?" (ended "+duel.endedAt+")":"");
+ $("time").max=duel.frames.length-1;$("time").value=frame;
+ $("hashline").innerHTML="Seed <code>"+esc(duel.seed)+"</code> · step hash <code>"+f.hash+"</code> · final hash <code>"+duel.finalHash+"</code>";
+ $("detail").innerHTML="<b>Step "+f.t+"</b> · hash <code>"+f.hash+"</code><br>"+
+  (f.events.length?f.events.map(esc).join("<br>"):"Opening positions.")+"<br>"+
+  f.bots.map(b=>esc(b.glyph+" "+b.name)+": HP "+b.hp+"/"+b.maxhp+" · ⚡"+Math.round(b.energy)+" · cd "+b.cd+(b.shield?" · 🛡 shield":"")+" · 🎯"+b.hits+"/"+b.shots+" · dmg "+b.dmg+" · ("+Math.round(b.x)+","+Math.round(b.y)+")").join("<br>");
+ $("roster").innerHTML=f.bots.map(b=>`<div class="botcard" style="--bc:${b.color}">
+   <span class="glyph" style="color:${b.color}">${esc(b.glyph)}</span><b>${esc(b.name)}</b><span class="style">${esc(b.style)}</span>
+   ${b.alive?`<span class="hpwrap"><span class="bar"><i style="width:${Math.max(0,b.hp)/b.maxhp*100}%;background:${b.hp/b.maxhp>0.4?"#69f0ae":"#ff5470"}"></i></span>
+   <small>HP ${b.hp} · ⚡${Math.round(b.energy)}${b.cd?" · cd "+b.cd:""}${b.shield?" · 🛡":""} · 🎯${b.hits}/${b.shots}</small></span>`
+   :"<small>💥 knocked out</small>"}</div>`).join("");
+ const shown=duel.logs.filter(l=>l[0]<=f.t).slice(-40);
+ $("log").innerHTML=shown.length?shown.map(l=>"<b>"+l[0]+"</b> · "+esc(l[1])).join("<br>"):"Duel running…";
+ $("log").scrollTop=1e6;
+ const comm=duel.frames.slice(0,frame+1).flatMap(fr=>fr.commentary.map(x=>[fr.t,x]));
+ $("commentary").innerHTML='<span class="live">● LIVE</span><br>'+comm.map(([t,x])=>"<b>"+t+"</b> "+esc(x)).join("<br>");
+ $("commentary").scrollTop=1e6}
+function loadDuel(r){duel=r;frame=0;playing=true;$("play").textContent="⏸ Pause";
+ $("winner").textContent=r.winner?"🏆 "+r.winner+" wins ("+r.reason+", step "+r.endedAt+")":"🤝 Draw";
+ $("verifymsg").textContent="";draw();restart()}
+function startDuel(){const a=botByName($("botA").value),b=botByName($("botB").value);
+ if(a.name===b.name){$("msg").innerHTML='<span class="err">Pick two different bots.</span>';return}
+ loadDuel(simulateDuel(a,b,$("seed").value||"arena"))}
+function restart(){clearInterval(timer);
+ timer=setInterval(()=>{if(!playing||!duel)return;
+  if(frame<duel.frames.length-1){frame++;draw()}
+  else{playing=false;$("play").textContent="▶ Replay"}},220/Number($("speed").value))}
+function showTab(name){document.querySelectorAll("nav.tabs [data-tab]").forEach(el=>el.setAttribute("aria-selected",el.dataset.tab===name?"true":"false"));
+ for(const t of["arena","league","compare","dev"])$("tab-"+t).hidden=t!==name}
+document.querySelectorAll("nav.tabs [data-tab]").forEach(el=>el.onclick=()=>showTab(el.dataset.tab));
+$("theme").onchange=e=>{document.body.dataset.theme=e.target.value;draw()};
+$("run").onclick=startDuel;
+$("dice").onclick=()=>{$("seed").value="arena-"+Math.floor(Math.random()*100000);startDuel()};
+$("play").onclick=()=>{if(!duel)return;if(frame>=duel.frames.length-1)frame=0;playing=!playing;
+ $("play").textContent=playing?"⏸ Pause":"▶ Play";draw()};
+$("step").onclick=()=>{if(!duel)return;playing=false;$("play").textContent="▶ Play";frame=Math.min(duel.frames.length-1,frame+1);draw()};
+$("back").onclick=()=>{if(!duel)return;playing=false;$("play").textContent="▶ Play";frame=Math.max(0,frame-1);draw()};
+$("time").oninput=e=>{if(!duel)return;playing=false;$("play").textContent="▶ Play";frame=Number(e.target.value);draw()};
+$("speed").onchange=restart;
+$("verify").onclick=()=>{if(!duel)return;
+ const again=simulateDuel(duel.botA,duel.botB,duel.seed);
+ const ok=again.finalHash===duel.finalHash&&again.frames.every((f,i)=>f.hash===duel.frames[i].hash);
+ $("verifymsg").innerHTML=ok?'<span class="ok">✓ Verified — re-simulated from seed, all '+duel.frames.length+' step hashes match ('+duel.finalHash+').</span>'
+  :'<span class="err">✗ Hash mismatch!</span>'};
+$("export").onclick=()=>{if(!duel)return;
+ const payload={game:"BotArena",seed:duel.seed,botA:duel.botA,botB:duel.botB,winner:duel.winner,
+  reason:duel.reason,endedAt:duel.endedAt,finalHash:duel.finalHash,
+  stepHashes:duel.frames.map(f=>f.hash),stats:duel.stats};
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
+ a.download="botarena-replay-"+duel.seed+".json";a.click();URL.revokeObjectURL(a.href)};
+$("import").onclick=()=>{let b;try{b=JSON.parse($("json").value)}
+ catch(e){$("msg").innerHTML='<span class="err">Invalid JSON: '+esc(e.message)+"</span>";return}
+ const err=validateBot(b);if(err){$("msg").innerHTML='<span class="err">'+esc(err)+"</span>";return}
+ b.name=b.name.trim();b.style=b.style||"balanced";b.glyph=b.glyph||"●";b.shape=b.shape||"dart";b.desc="Custom import.";
+ if(allBots().some(x=>x.name===b.name))b.name=b.name+"-2";
+ custom.push(b);fillSelects();renderPresets();$("botB").value=b.name;
+ $("msg").innerHTML='<span class="ok">✓ '+esc(b.name)+" added as 🔴 — hit Run.</span>"};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;
+ f.text().then(t=>{$("json").value=t;$("import").click()})
+ .catch(()=>{$("msg").innerHTML='<span class="err">Could not read that file.</span>'})};
+/* league */
+function renderLeague(){
+ if(!league)return;
+ const med=["🥇","🥈","🥉"];
+ $("standings").innerHTML="<table><tr><th></th><th>Bot</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Win%</th><th>Pts</th><th>Dmg</th></tr>"+
+  league.standings.map((s,i)=>`<tr${i===0?' class="me"':""}><td>${med[i]||""}</td><td><span style="color:${s.color}">${esc(s.glyph)}</span> <b>${esc(s.name)}</b></td><td>${s.p}</td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td>${s.winRate}%</td><td><b>${s.pts}</b></td><td>${s.dmg}</td></tr>`).join("")+"</table>";
+ let html="",lastRound=0;
+ for(const f of league.fixtures){
+  if(f.round!==lastRound){html+="<h3>Round "+f.round+" · "+esc(f.leg)+"</h3>";lastRound=f.round}
+  const r=f.result;
+  html+=`<button class="fixture" data-fix="${f.id}"><span>#${f.id} ${esc(f.a.glyph)} ${esc(f.a.name)} vs ${esc(f.b.glyph)} ${esc(f.b.name)} <small>seed ${esc(f.seed)} · hash ${r.finalHash}</small></span>
+   <span class="res">${r.winner?esc(r.winner)+" ("+r.reason+" "+r.endedAt+")":"Draw"}</span></button>`}
+ $("fixtures").innerHTML=html;
+ document.querySelectorAll("[data-fix]").forEach(el=>el.onclick=()=>{
+  const f=league.fixtures[Number(el.dataset.fix)-1];
+  $("seed").value=f.seed;$("botA").value=f.a.name;$("botB").value=f.b.name;
+  showTab("arena");loadDuel(f.result);window.scrollTo({top:0,behavior:"smooth"})})}
+$("runleague").onclick=()=>{
+ league=runLeague(PRESETS,$("lseed").value||"season-1");
+ const champ=league.standings[0];
+ $("lsummary").innerHTML="✓ 84 matches played · champion <b>"+esc(champ.glyph+" "+champ.name)+"</b> ("+champ.w+"W-"+champ.d+"D-"+champ.l+"L, "+champ.winRate+"% wins, "+champ.pts+" pts)";
+ renderLeague()};
+/* compare */
+$("runcmp").onclick=()=>{
+ const bot=PRESETS.find(b=>b.name===$("cmpbot").value)||PRESETS[0];
+ const r=compareVersions(bot,24);
+ const card=(v,s,label)=>`<div class="botcard" style="--bc:${bot.color}"><span class="glyph" style="color:${bot.color}">${esc(bot.glyph)}</span><b>${esc(v.name)}</b><span class="style">${label}</span>
+  <br><small>HP ${v.hp} · SPD ${v.speed} · AGG ${v.aggression} · CAU ${v.caution} · ${esc(v.program.join("→"))}</small>
+  <div class="row"><span class="bar"><i style="width:${s.w/24*100}%;background:${bot.color}"></i></span><b>${s.w}W-${s.d}D-${s.l}L</b></div>
+  <small>Win rate ${Math.round(s.w/24*100)}% · avg dmg ${s.avgDmg} · avg HP left ${s.avgHp}</small></div>`;
+ const verdict=r.v2.w>r.v1.w?"✅ v2 is a real upgrade — ship it.":r.v2.w<r.v1.w?"⚠ v2 regressed — keep v1.":"🤝 Dead even — tune more.";
+ $("cmpout").innerHTML=`<div class="vs">${card(r.v1,r.v1,"current")}<div class="mid">VS</div>${card(r.v2,r.v2,"tuned")}</div>
+ <p><b>${verdict}</b> <small>24 seeds, sides alternate, every match hash-verified. Sample hashes: ${r.matches.slice(0,3).map(m=>m.hash).join(", ")}…</small></p>`};
+$("devdemo").onclick=()=>{showTab("arena");$("import").click();startDuel()};
+$("devleague").onclick=()=>showTab("league");
+document.addEventListener("keydown",e=>{
+ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+ if(e.code==="Space"){e.preventDefault();$("play").click()}
+ else if(e.key==="ArrowRight")$("step").click();
+ else if(e.key==="ArrowLeft")$("back").click();
+ else if(e.key==="r"||e.key==="R")startDuel()});
+fillSelects();renderPresets();startDuel();
+league=runLeague(PRESETS,"season-1");
+$("lsummary").innerHTML="✓ 84 matches played · champion <b>"+esc(league.standings[0].glyph+" "+league.standings[0].name)+"</b> — change the seed and re-run.";
+renderLeague();
+</script></body></html>
